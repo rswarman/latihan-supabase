@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Latihan Supabase — Catatan Jembatan</title>
+  <!-- 1. Muat library supabase-js dari CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: #f1f5f9;
+      color: #0f172a;
+    }
+    .container {
+      max-width: 760px;
+      margin: 0 auto;
+    }
+    .card {
+      background: #fff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 20px;
+    }
+    .subtitle {
+      margin: 0;
+      color: #64748b;
+      font-size: 14px;
+    }
+    h2 {
+      margin: 0 0 12px;
+      font-size: 16px;
+    }
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 4px;
+      color: #334155;
+    }
+    input, textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font: inherit;
+      font-size: 14px;
+      margin-bottom: 12px;
+    }
+    input:focus, textarea:focus {
+      outline: 2px solid #3b82f6;
+      border-color: #3b82f6;
+    }
+    .actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    button {
+      padding: 9px 14px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      font: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-primary {
+      background: #2563eb;
+      color: #fff;
+    }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-primary:disabled { opacity: 0.6; cursor: wait; }
+    .btn-secondary {
+      background: #f8fafc;
+      color: #334155;
+      border-color: #cbd5e1;
+    }
+    .btn-secondary:hover { background: #e2e8f0; }
+    .btn-danger {
+      background: #fee2e2;
+      color: #b91c1c;
+      padding: 5px 10px;
+      font-size: 12px;
+    }
+    .btn-danger:hover { background: #fecaca; }
+    .status {
+      font-size: 13px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      margin-top: 10px;
+      display: none;
+    }
+    .status.ok {
+      display: block;
+      background: #dcfce7;
+      color: #166534;
+    }
+    .status.err {
+      display: block;
+      background: #fee2e2;
+      color: #991b1b;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 8px;
+      border-bottom: 1px solid #e2e8f0;
+      vertical-align: top;
+    }
+    th {
+      font-size: 12px;
+      text-transform: uppercase;
+      color: #64748b;
+      letter-spacing: 0.03em;
+    }
+    .empty {
+      color: #64748b;
+      font-size: 14px;
+      text-align: center;
+      padding: 16px 0;
+    }
+    .meta {
+      color: #64748b;
+      font-size: 12px;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <h1>Latihan Supabase — Catatan Jembatan</h1>
+      <p class="subtitle">
+        Terhubung ke tabel <code>tabel latihan</code> langsung dari browser (siap untuk GitHub Pages).
+      </p>
+    </div>
+
+    <div class="card">
+      <h2>Tambah Catatan Baru (INSERT)</h2>
+      <form id="form-catatan">
+        <label for="nama_jembatan">Nama Jembatan</label>
+        <input
+          type="text"
+          id="nama_jembatan"
+          placeholder="Contoh: Jembatan Palu IV"
+          required
+        />
+
+        <label for="catatan">Catatan</label>
+        <textarea
+          id="catatan"
+          rows="3"
+          placeholder="Contoh: Perlu inspeksi detail pada expansion joint"
+          required
+        ></textarea>
+
+        <div class="actions">
+          <button type="submit" id="btn-simpan" class="btn-primary">Simpan ke Supabase</button>
+          <button type="button" id="btn-muat" class="btn-secondary">Refresh Data</button>
+        </div>
+        <div id="status" class="status"></div>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Daftar Catatan (SELECT)</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Nama Jembatan</th>
+            <th>Catatan</th>
+            <th>Dibuat</th>
+            <th>Aksi</th>
+          </tr>
+        </thead>
+        <tbody id="tbody-data">
+          <tr><td colspan="5" class="empty">Memuat data...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    // ====================================================
+    // 2. GANTI DUA NILAI INI DENGAN MILIK PROYEKMU
+    //    - SUPABASE_URL: dari Settings → Data API (atau tombol Connect)
+    //    - SUPABASE_PUBLISHABLE_KEY: dari Settings → API Keys (sb_publishable_...)
+    // ====================================================
+    const SUPABASE_URL = "https://pmfyyejrtyiwtrikzqdp.supabase.co/rest/v1/";
+    const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_mSU9IMhHAPXvNzeh99OXBg_4WZRrSKE";
+
+    const TABLE_NAME = "tabel latihan";
+
+    const supabaseClient = supabase.createClient(
+      SUPABASE_URL,
+      SUPABASE_PUBLISHABLE_KEY
+    );
+
+    const form = document.getElementById("form-catatan");
+    const btnSimpan = document.getElementById("btn-simpan");
+    const btnMuat = document.getElementById("btn-muat");
+    const statusBox = document.getElementById("status");
+    const tbody = document.getElementById("tbody-data");
+
+    function setStatus(pesan, tipe) {
+      statusBox.textContent = pesan;
+      statusBox.className = "status " + tipe;
+    }
+
+    function escapeHTML(str) {
+      return String(str ?? "").replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+      })[c]);
+    }
+
+    function formatTanggal(iso) {
+      if (!iso) return "-";
+      return new Intl.DateTimeFormat("id-ID", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit"
+      }).format(new Date(iso));
+    }
+
+    // READ (SELECT)
+    async function muatData() {
+      tbody.innerHTML = '<tr><td colspan="5" class="empty">Memuat data...</td></tr>';
+
+      const { data, error } = await supabaseClient
+        .from(TABLE_NAME)
+        .select("id, created_at, nama_jembatan, catatan")
+        .order("created_at", { ascending: false });
+
+      if (error) {
+        tbody.innerHTML = `<tr><td colspan="5" class="empty">Gagal memuat data: ${escapeHTML(error.message)}</td></tr>`;
+        setStatus("Error SELECT: " + error.message, "err");
+        return;
+      }
+
+      if (!data || data.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="5" class="empty">Belum ada data di tabel.</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = data.map((row) => `
+        <tr>
+          <td class="meta">${escapeHTML(row.id)}</td>
+          <td><strong>${escapeHTML(row.nama_jembatan)}</strong></td>
+          <td>${escapeHTML(row.catatan)}</td>
+          <td class="meta">${escapeHTML(formatTanggal(row.created_at))}</td>
+          <td>
+            <button class="btn-danger" data-id="${escapeHTML(row.id)}">Hapus</button>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    // CREATE (INSERT)
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const nama_jembatan = document.getElementById("nama_jembatan").value.trim();
+      const catatan = document.getElementById("catatan").value.trim();
+
+      btnSimpan.disabled = true;
+      btnSimpan.textContent = "Menyimpan...";
+
+      const { error } = await supabaseClient
+        .from(TABLE_NAME)
+        .insert([{ nama_jembatan, catatan }]);
+
+      btnSimpan.disabled = false;
+      btnSimpan.textContent = "Simpan ke Supabase";
+
+      if (error) {
+        setStatus("Error INSERT: " + error.message, "err");
+        return;
+      }
+
+      setStatus("Data berhasil disimpan ke Supabase!", "ok");
+      form.reset();
+      await muatData();
+    });
+
+    // DELETE
+    tbody.addEventListener("click", async (e) => {
+      const btn = e.target.closest(".btn-danger");
+      if (!btn) return;
+
+      const id = btn.dataset.id;
+      const { error } = await supabaseClient
+        .from(TABLE_NAME)
+        .delete()
+        .eq("id", id);
+
+      if (error) {
+        setStatus("Error DELETE: " + error.message, "err");
+        return;
+      }
+
+      setStatus(`Baris ID ${id} berhasil dihapus.`, "ok");
+      await muatData();
+    });
+
+    btnMuat.addEventListener("click", muatData);
+
+    // Muat data otomatis saat halaman dibuka
+    muatData();
+  </script>
+</body>
+</html>
